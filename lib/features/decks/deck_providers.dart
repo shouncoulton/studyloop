@@ -19,3 +19,8 @@ final decksProvider = StreamProvider<List<Deck>>((ref) {
   final search = ref.watch(deckSearchProvider);
   return repo.watchDecks(userId, search: search);
 });
+
+final deckByIdProvider =
+    StreamProvider.autoDispose.family<Deck?, String>((ref, id) {
+  return ref.watch(deckRepositoryProvider).watchDeck(id);
+});

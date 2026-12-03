@@ -5,6 +5,7 @@ import '../../data/providers.dart';
 import '../../domain/deck.dart';
 import 'deck_form_sheet.dart';
 import 'deck_providers.dart';
+import 'package:go_router/go_router.dart';
 
 class DeckListScreen extends ConsumerWidget {
   const DeckListScreen({super.key});
@@ -116,6 +117,7 @@ class _DeckTile extends ConsumerWidget {
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       child: ListTile(
+        onTap: () => context.push('/decks/${deck.id}'),
         leading: CircleAvatar(
           backgroundColor: Color(deck.colorValue),
           child: Text(deck.name[0].toUpperCase(),

@@ -23,6 +23,13 @@ class DeckRepository {
     return query.watch().map((rows) => rows.map(_toDeck).toList());
   }
 
+  Stream<Deck?> watchDeck(String id) {
+    return (_db.select(_db.decks)
+          ..where((t) => t.id.equals(id) & t.isDeleted.equals(false)))
+        .watchSingleOrNull()
+        .map((row) => row == null ? null : _toDeck(row));
+  }
+
   Future<void> createDeck({
     required String userId,
     required String name,

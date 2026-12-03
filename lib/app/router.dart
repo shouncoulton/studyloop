@@ -1,5 +1,7 @@
 import 'package:go_router/go_router.dart';
 
+import '../features/cards/card_form_screen.dart';
+import '../features/cards/deck_detail_screen.dart';
 import '../features/dashboard/dashboard_screen.dart';
 import '../features/decks/deck_list_screen.dart';
 import '../features/stats/stats_screen.dart';
@@ -19,8 +21,30 @@ final appRouter = GoRouter(
         ]),
         StatefulShellBranch(routes: [
           GoRoute(
-              path: '/decks',
-              builder: (context, state) => const DeckListScreen()),
+            path: '/decks',
+            builder: (context, state) => const DeckListScreen(),
+            routes: [
+              GoRoute(
+                path: ':deckId',
+                builder: (context, state) => DeckDetailScreen(
+                    deckId: state.pathParameters['deckId']!),
+                routes: [
+                  GoRoute(
+                    path: 'cards/new',
+                    builder: (context, state) => CardFormScreen(
+                        deckId: state.pathParameters['deckId']!),
+                  ),
+                  GoRoute(
+                    path: 'cards/:cardId/edit',
+                    builder: (context, state) => CardFormScreen(
+                      deckId: state.pathParameters['deckId']!,
+                      cardId: state.pathParameters['cardId'],
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ]),
         StatefulShellBranch(routes: [
           GoRoute(
