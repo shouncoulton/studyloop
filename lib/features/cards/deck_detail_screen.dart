@@ -22,7 +22,16 @@ class DeckDetailScreen extends ConsumerWidget {
     };
 
     return Scaffold(
-      appBar: AppBar(title: Text(title)),
+      appBar: AppBar(
+        title: Text(title),
+        actions: [
+          IconButton(
+            tooltip: 'Study this deck',
+            icon: const Icon(Icons.play_circle_outline),
+            onPressed: () => context.push('/decks/$deckId/study'),
+          ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => context.push('/decks/$deckId/cards/new'),
         icon: const Icon(Icons.add),

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'local/app_database.dart';
 import 'repositories/deck_repository.dart';
 import 'repositories/card_repository.dart';
+import 'repositories/review_repository.dart';
 
 final databaseProvider = Provider<AppDatabase>((ref) {
   final db = AppDatabase();
@@ -18,4 +19,8 @@ final deckRepositoryProvider = Provider<DeckRepository>(
 
 final cardRepositoryProvider = Provider<CardRepository>(
   (ref) => CardRepository(ref.watch(databaseProvider)),
+);
+
+final reviewRepositoryProvider = Provider<ReviewRepository>(
+  (ref) => ReviewRepository(ref.watch(databaseProvider)),
 );

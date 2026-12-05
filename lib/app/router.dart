@@ -5,6 +5,7 @@ import '../features/cards/deck_detail_screen.dart';
 import '../features/dashboard/dashboard_screen.dart';
 import '../features/decks/deck_list_screen.dart';
 import '../features/stats/stats_screen.dart';
+import '../features/study/study_screen.dart';
 import 'app_shell.dart';
 
 final appRouter = GoRouter(
@@ -32,6 +33,11 @@ final appRouter = GoRouter(
                   GoRoute(
                     path: 'cards/new',
                     builder: (context, state) => CardFormScreen(
+                        deckId: state.pathParameters['deckId']!),
+                  ),
+                  GoRoute(
+                    path: 'study',
+                    builder: (context, state) => StudyScreen(
                         deckId: state.pathParameters['deckId']!),
                   ),
                   GoRoute(
