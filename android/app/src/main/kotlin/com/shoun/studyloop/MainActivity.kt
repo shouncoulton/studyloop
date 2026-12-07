@@ -1,4 +1,4 @@
-package com.simpex.studyloop
+package com.shoun.studyloop
 
 import io.flutter.embedding.android.FlutterActivity
 

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "499264567424",
+    "project_id": "studyloop-981dd",
+    "storage_bucket": "studyloop-981dd.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:499264567424:android:ba82ce7bd9e2d4d8264e65",
+        "android_client_info": {
+          "package_name": "com.shoun.studyloop"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB7BsQm-YD523CHf6esiJbgH7IMThXQ5qM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
