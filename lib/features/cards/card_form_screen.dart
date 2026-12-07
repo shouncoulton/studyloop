@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/providers.dart';
+import '../../shared/widgets/message_state.dart';
 import 'card_form.dart';
 import 'card_providers.dart';
 
@@ -40,7 +41,7 @@ class CardFormScreen extends ConsumerWidget {
       appBar: AppBar(title: const Text('Edit card')),
       body: card.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Could not load card: $e')),
+        error: (_, _) => const MessageState.error('Could not load the card'),
         data: (c) {
           if (c == null) return const Center(child: Text('Card not found'));
           return CardForm(

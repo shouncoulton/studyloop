@@ -44,11 +44,12 @@ class _DeckFormSheetState extends State<DeckFormSheet> {
     try {
       await widget.onSave(_name.text, _description.text, _color);
       if (mounted) Navigator.of(context).pop();
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
       setState(() => _saving = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not save deck: $e')),
+        const SnackBar(
+            content: Text('Could not save the deck. Please try again.')),
       );
     }
   }

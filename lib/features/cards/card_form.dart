@@ -45,11 +45,12 @@ class _CardFormState extends State<CardForm> {
     setState(() => _saving = true);
     try {
       await widget.onSave(_front.text, _back.text, _tags.text);
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
       setState(() => _saving = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not save card: $e')),
+        const SnackBar(
+            content: Text('Could not save the card. Please try again.')),
       );
     }
   }

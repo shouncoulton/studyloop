@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/stats.dart';
+import '../../shared/widgets/message_state.dart';
 import '../../shared/widgets/stat_tile.dart';
 import 'stats_charts.dart';
 import 'stats_providers.dart';
@@ -18,11 +19,12 @@ class StatsScreen extends ConsumerWidget {
       appBar: AppBar(title: const Text('Statistics')),
       body: cards.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Could not load statistics: $e')),
+        error: (_, _) =>
+            const MessageState.error('Could not load statistics'),
         data: (c) => reviews.when(
           loading: () => const Center(child: CircularProgressIndicator()),
-          error: (e, _) =>
-              Center(child: Text('Could not load statistics: $e')),
+          error: (_, _) =>
+            const MessageState.error('Could not load statistics'),
           data: (r) => _StatsContent(cards: c, reviews: r),
         ),
       ),

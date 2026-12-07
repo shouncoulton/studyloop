@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/stats.dart';
+import '../../shared/widgets/message_state.dart';
 import '../../shared/widgets/progress_ring.dart';
 import '../../shared/widgets/stat_tile.dart';
 import '../../shared/widgets/streak_heatmap.dart';
@@ -32,10 +33,12 @@ class DashboardScreen extends ConsumerWidget {
       ),
       body: cards.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Could not load dashboard: $e')),
+        error: (_, _) =>
+            const MessageState.error('Could not load dashboard'),
         data: (c) => reviews.when(
           loading: () => const Center(child: CircularProgressIndicator()),
-          error: (e, _) => Center(child: Text('Could not load dashboard: $e')),
+          error: (_, _) =>
+            const MessageState.error('Could not load dashboard'),
           data: (r) => _DashboardContent(cards: c, reviews: r),
         ),
       ),

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/providers.dart';
 import '../../domain/flashcard.dart';
+import '../../shared/widgets/message_state.dart';
 import '../decks/deck_providers.dart';
 import 'card_providers.dart';
 
@@ -55,9 +56,18 @@ class DeckDetailScreen extends ConsumerWidget {
             child: cards.when(
               skipLoadingOnReload: true,
               loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) => Center(child: Text('Could not load cards: $e')),
+              error: (_, _) =>
+                  const MessageState.error('Could not load cards'),
               data: (list) => list.isEmpty
-                  ? const _EmptyState()
+                  ? ref.watch(cardSearchProvider).trim().isEmpty
+                      ? const MessageState(
+                          icon: Icons.note_add_outlined,
+                          title: 'No cards yet',
+                          message: 'Add one with the Add card button.')
+                      : const MessageState(
+                          icon: Icons.search_off,
+                          title: 'No matching cards',
+                          message: 'Try a different search.')
                   : ListView.builder(
                       padding: const EdgeInsets.only(bottom: 96),
                       itemCount: list.length,
@@ -95,7 +105,14 @@ class _CardTile extends ConsumerWidget {
       ),
     );
     if (confirmed == true) {
-      await ref.read(cardRepositoryProvider).deleteCard(card.id);
+      if (!context.mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
+      try {
+        await ref.read(cardRepositoryProvider).deleteCard(card.id);
+      } catch (_) {
+        messenger.showSnackBar(const SnackBar(
+            content: Text('Could not delete the card. Please try again.')));
+      }
     }
   }
 
@@ -131,26 +148,6 @@ class _CardTile extends ConsumerWidget {
             PopupMenuItem(value: 'delete', child: Text('Delete')),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _EmptyState extends StatelessWidget {
-  const _EmptyState();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.note_add_outlined, size: 64),
-          SizedBox(height: 12),
-          Text('No cards found'),
-          SizedBox(height: 4),
-          Text('Add one with the Add card button.'),
-        ],
       ),
     );
   }

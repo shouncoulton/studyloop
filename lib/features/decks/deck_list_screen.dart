@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/providers.dart';
 import '../../domain/deck.dart';
+import '../../shared/widgets/message_state.dart';
 import 'deck_form_sheet.dart';
 import 'deck_providers.dart';
 import 'package:go_router/go_router.dart';
@@ -40,9 +41,18 @@ class DeckListScreen extends ConsumerWidget {
             child: decks.when(
               skipLoadingOnReload: true,
               loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) => Center(child: Text('Could not load decks: $e')),
+              error: (_, _) =>
+                  const MessageState.error('Could not load decks'),
               data: (list) => list.isEmpty
-                  ? const _EmptyState()
+                  ? ref.watch(deckSearchProvider).trim().isEmpty
+                      ? const MessageState(
+                          icon: Icons.style_outlined,
+                          title: 'No decks yet',
+                          message: 'Create one with the New deck button.')
+                      : const MessageState(
+                          icon: Icons.search_off,
+                          title: 'No matching decks',
+                          message: 'Try a different search.')
                   : ListView.builder(
                       padding: const EdgeInsets.only(bottom: 96),
                       itemCount: list.length,
@@ -103,7 +113,15 @@ Future<void> _confirmDelete(
     ),
   );
   if (confirmed == true) {
-    await ref.read(deckRepositoryProvider).deleteDeck(deck.id);
+    if (!context.mounted) return;
+    // Looked up first: the deck's tile is removed by the delete.
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref.read(deckRepositoryProvider).deleteDeck(deck.id);
+    } catch (_) {
+      messenger.showSnackBar(const SnackBar(
+          content: Text('Could not delete the deck. Please try again.')));
+    }
   }
 }
 
@@ -141,26 +159,6 @@ class _DeckTile extends ConsumerWidget {
             PopupMenuItem(value: 'delete', child: Text('Delete')),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _EmptyState extends StatelessWidget {
-  const _EmptyState();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.style_outlined, size: 64),
-          SizedBox(height: 12),
-          Text('No decks found'),
-          SizedBox(height: 4),
-          Text('Create one with the New deck button.'),
-        ],
       ),
     );
   }

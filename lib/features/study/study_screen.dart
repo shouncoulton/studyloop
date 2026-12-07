@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/flashcard.dart';
 import '../../domain/sm2_scheduler.dart';
 import '../../shared/widgets/flip_card.dart';
+import '../../shared/widgets/message_state.dart';
 import 'study_providers.dart';
 
 class StudyScreen extends ConsumerWidget {
@@ -20,7 +21,8 @@ class StudyScreen extends ConsumerWidget {
       appBar: AppBar(title: const Text('Study')),
       body: session.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Could not start session: $e')),
+        error: (_, _) =>
+            const MessageState.error('Could not start the session'),
         data: (s) {
           if (s.cards.isEmpty) return const _NothingDue();
           if (s.isFinished) return _Summary(state: s);
@@ -46,10 +48,11 @@ Future<void> _rate(
     BuildContext context, StudyNotifier notifier, Rating rating) async {
   try {
     await notifier.rate(rating);
-  } catch (e) {
+  } catch (_) {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not save review: $e')),
+        const SnackBar(
+            content: Text('Could not save the review. Please try again.')),
       );
     }
   }
