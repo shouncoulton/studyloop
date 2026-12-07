@@ -18,6 +18,7 @@ class FakeRemote implements RemoteDataSource {
   final saved = <String>[];
   AppException? error; // fails every request
   AppException? uploadError; // fails uploads only
+  int unreachable = 0; // how many more downloads fail with a network error
 
   @override
   Future<void> save(String userId, SyncEntity entity, String id,
@@ -33,6 +34,10 @@ class FakeRemote implements RemoteDataSource {
   Future<RemoteChanges> fetch(String userId, SyncEntity entity,
       {int? cursor}) async {
     if (error != null) throw error!;
+    if (unreachable > 0) {
+      unreachable--;
+      throw const AppException('not ready', type: ErrorType.network);
+    }
     return RemoteChanges(entity == SyncEntity.deck ? decks : const []);
   }
 }
@@ -185,6 +190,8 @@ void main() {
       remoteDataSourceProvider.overrideWithValue(remote),
       cursorStoreProvider.overrideWithValue(FakeCursors()),
       onlineProvider.overrideWith((ref) => online),
+      reconnectDelaysProvider
+          .overrideWithValue(const [Duration.zero, Duration.zero]),
     ]);
     addTearDown(container.dispose);
     return container;
@@ -202,6 +209,24 @@ void main() {
     expect(remote.saved, isEmpty);
 
     remote.error = null;
+    online.add(true);
+    await pumpEventQueue();
+
+    expect(remote.saved, ['u1 A']);
+  });
+
+  test('keeps trying if the server is not ready after reconnecting', () async {
+    final online = StreamController<bool>();
+    addTearDown(online.close);
+    final container = containerWith(online.stream);
+    remote.error = const AppException('offline', type: ErrorType.network);
+    container.listen(autoSyncProvider, (_, _) {});
+    online.add(false);
+    await add('A');
+    await pumpEventQueue();
+
+    remote.error = null;
+    remote.unreachable = 2;
     online.add(true);
     await pumpEventQueue();
 

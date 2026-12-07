@@ -218,7 +218,9 @@ class _Summary extends StatelessWidget {
           Text('Session complete',
               style: Theme.of(context).textTheme.headlineSmall),
           const SizedBox(height: 8),
-          Text('${state.reviewed} cards reviewed'),
+          Text(state.reviewed == 1
+              ? '1 card reviewed'
+              : '${state.reviewed} cards reviewed'),
           Text('$pct% recalled'),
           const SizedBox(height: 12),
           Text(

@@ -16,13 +16,14 @@ class SyncService {
   final RemoteDataSource _remote;
   final CursorStore _cursors;
 
-  Future<void>? _running;
+  Future<bool>? _running;
   bool _runAgain = false;
   String _userId = '';
 
   /// Downloads new changes, then uploads queued ones. Only one sync runs at a
-  /// time; a call made during a sync makes it do one more pass.
-  Future<void> sync(String userId) {
+  /// time; a call made during a sync makes it do one more pass. Returns false
+  /// if the server could not be reached.
+  Future<bool> sync(String userId) {
     _userId = userId;
     if (_running != null) {
       _runAgain = true;
@@ -31,15 +32,17 @@ class SyncService {
     return _running = _drain();
   }
 
-  Future<void> _drain() async {
+  Future<bool> _drain() async {
     try {
+      var reached = false;
       do {
         _runAgain = false;
         final userId = _userId;
         // Download first, so an old queued change cannot overwrite a newer
         // one already on the server.
-        if (await _pull(userId)) await _push(userId);
+        reached = await _pull(userId) && await _push(userId);
       } while (_runAgain);
+      return reached;
     } finally {
       _running = null;
     }
@@ -113,7 +116,7 @@ class SyncService {
         ..where((t) => t.entityId.equals(entityId)))
       .go();
 
-  Future<void> _push(String userId) async {
+  Future<bool> _push(String userId) async {
     // Records with a failed change; later changes to them must wait.
     final blocked = <String>{};
 
@@ -135,9 +138,10 @@ class SyncService {
               ..where((t) => t.id.equals(entry.id)))
             .write(OutboxEntriesCompanion(
                 retryCount: Value(entry.retryCount + 1)));
-        if (e.type == ErrorType.network) return; // try again later
+        if (e.type == ErrorType.network) return false; // try again later
         blocked.add(entry.entityId);
       }
     }
+    return true;
   }
 }
