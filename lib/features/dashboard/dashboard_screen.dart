@@ -7,6 +7,7 @@ import '../../shared/widgets/progress_ring.dart';
 import '../../shared/widgets/stat_tile.dart';
 import '../../shared/widgets/streak_heatmap.dart';
 import '../stats/stats_providers.dart';
+import '../sync/sync_widgets.dart';
 import '../../data/providers.dart';
 
 class DashboardScreen extends ConsumerWidget {
@@ -21,6 +22,7 @@ class DashboardScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('Dashboard'),
         actions: [
+          const SyncStatusButton(),
           IconButton(
             tooltip: 'Log out',
             icon: const Icon(Icons.logout),

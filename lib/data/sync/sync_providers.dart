@@ -6,6 +6,7 @@ import '../providers.dart';
 import '../remote/remote_data_source.dart';
 import 'cursor_store.dart';
 import 'sync_service.dart';
+import 'sync_status.dart';
 
 final remoteDataSourceProvider = Provider<RemoteDataSource>(
   (ref) => FirestoreDataSource(FirebaseFirestore.instance),
@@ -21,7 +22,8 @@ final syncServiceProvider = Provider<SyncService>(
   ),
 );
 
-/// Syncs when a user is signed in, and again after each local change.
+/// Syncs when a user is signed in, after each local change and when the
+/// connection returns.
 final autoSyncProvider = Provider<void>((ref) {
   final userId = ref.watch(currentUserIdProvider);
   if (userId.isEmpty) return;
@@ -34,6 +36,10 @@ final autoSyncProvider = Provider<void>((ref) {
           limitUpdateKind: UpdateKind.insert))
       .listen((_) => service.sync(userId));
   ref.onDispose(subscription.cancel);
+
+  ref.listen(onlineProvider, (previous, next) {
+    if (previous?.value == false && next.value == true) service.sync(userId);
+  });
 
   service.sync(userId);
 });

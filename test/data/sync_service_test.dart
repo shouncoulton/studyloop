@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,6 +12,7 @@ import 'package:studyloop/data/sync/cursor_store.dart';
 import 'package:studyloop/data/sync/outbox.dart';
 import 'package:studyloop/data/sync/sync_providers.dart';
 import 'package:studyloop/data/sync/sync_service.dart';
+import 'package:studyloop/data/sync/sync_status.dart';
 
 class FakeRemote implements RemoteDataSource {
   final saved = <String>[];
@@ -164,6 +167,7 @@ void main() {
       currentUserIdProvider.overrideWithValue('u1'),
       remoteDataSourceProvider.overrideWithValue(remote),
       cursorStoreProvider.overrideWithValue(FakeCursors()),
+      onlineProvider.overrideWith((ref) => Stream.value(true)),
     ]);
     addTearDown(container.dispose);
     container.listen(autoSyncProvider, (_, _) {});
@@ -172,5 +176,60 @@ void main() {
     await pumpEventQueue();
 
     expect(remote.saved, ['u1 A']);
+  });
+
+  ProviderContainer containerWith(Stream<bool> online) {
+    final container = ProviderContainer(overrides: [
+      databaseProvider.overrideWithValue(db),
+      currentUserIdProvider.overrideWithValue('u1'),
+      remoteDataSourceProvider.overrideWithValue(remote),
+      cursorStoreProvider.overrideWithValue(FakeCursors()),
+      onlineProvider.overrideWith((ref) => online),
+    ]);
+    addTearDown(container.dispose);
+    return container;
+  }
+
+  test('syncs again when the connection returns', () async {
+    final online = StreamController<bool>();
+    addTearDown(online.close);
+    final container = containerWith(online.stream);
+    remote.error = const AppException('offline', type: ErrorType.network);
+    container.listen(autoSyncProvider, (_, _) {});
+    online.add(false);
+    await add('A');
+    await pumpEventQueue();
+    expect(remote.saved, isEmpty);
+
+    remote.error = null;
+    online.add(true);
+    await pumpEventQueue();
+
+    expect(remote.saved, ['u1 A']);
+  });
+
+  test('status is pending offline, failed online, then synced', () async {
+    final online = StreamController<bool>();
+    addTearDown(online.close);
+    final container = containerWith(online.stream);
+    container.listen(syncStatusProvider, (_, _) {});
+    SyncStatus status() => container.read(syncStatusProvider).status;
+
+    online.add(false);
+    await add('A');
+    remote.uploadError =
+        const AppException('denied', type: ErrorType.server);
+    await sync.sync('u1');
+    await pumpEventQueue();
+    expect(status(), SyncStatus.pending);
+
+    online.add(true);
+    await pumpEventQueue();
+    expect(status(), SyncStatus.failed);
+
+    remote.uploadError = null;
+    await sync.sync('u1');
+    await pumpEventQueue();
+    expect(status(), SyncStatus.synced);
   });
 }
