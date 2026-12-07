@@ -10,7 +10,7 @@ import 'study_providers.dart';
 class StudyScreen extends ConsumerWidget {
   const StudyScreen({super.key, required this.deckId});
 
-  final String deckId;
+  final String? deckId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -58,7 +58,7 @@ Future<void> _rate(
 class _SessionView extends ConsumerWidget {
   const _SessionView({required this.deckId, required this.state});
 
-  final String deckId;
+  final String? deckId;
   final StudyState state;
 
   @override

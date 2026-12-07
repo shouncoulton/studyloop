@@ -59,5 +59,9 @@ final appRouter = GoRouter(
         ]),
       ],
     ),
+    GoRoute(
+      path: '/study',
+      builder: (context, state) => const StudyScreen(deckId: null),
+    ),
   ],
 );

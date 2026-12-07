@@ -50,7 +50,7 @@ class StudyState {
 class StudyNotifier extends AsyncNotifier<StudyState> {
   StudyNotifier(this.deckId);
 
-  final String deckId;
+  final String? deckId;
   bool _busy = false;
 
   @override
@@ -94,4 +94,4 @@ class StudyNotifier extends AsyncNotifier<StudyState> {
 }
 
 final studyProvider = AsyncNotifierProvider.autoDispose
-    .family<StudyNotifier, StudyState, String>(StudyNotifier.new);
+    .family<StudyNotifier, StudyState, String?>(StudyNotifier.new);
