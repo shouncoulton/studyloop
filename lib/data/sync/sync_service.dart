@@ -6,21 +6,23 @@ import 'package:flutter/foundation.dart';
 import '../../core/app_exception.dart';
 import '../local/app_database.dart';
 import '../remote/remote_data_source.dart';
+import 'cursor_store.dart';
 import 'outbox.dart';
 
 class SyncService {
-  SyncService(this._db, this._remote);
+  SyncService(this._db, this._remote, this._cursors);
 
   final AppDatabase _db;
   final RemoteDataSource _remote;
+  final CursorStore _cursors;
 
   Future<void>? _running;
   bool _runAgain = false;
   String _userId = '';
 
-  /// Uploads this user's queued changes. Only one upload runs at a time; a
-  /// call made during an upload makes it do one more pass.
-  Future<void> push(String userId) {
+  /// Downloads new changes, then uploads queued ones. Only one sync runs at a
+  /// time; a call made during a sync makes it do one more pass.
+  Future<void> sync(String userId) {
     _userId = userId;
     if (_running != null) {
       _runAgain = true;
@@ -33,14 +35,85 @@ class SyncService {
     try {
       do {
         _runAgain = false;
-        await _pushOnce(_userId);
+        final userId = _userId;
+        // Download first, so an old queued change cannot overwrite a newer
+        // one already on the server.
+        if (await _pull(userId)) await _push(userId);
       } while (_runAgain);
     } finally {
       _running = null;
     }
   }
 
-  Future<void> _pushOnce(String userId) async {
+  Future<bool> _pull(String userId) async {
+    try {
+      for (final entity in SyncEntity.values) {
+        final key = 'sync.$userId.${entity.name}';
+        final changes = await _remote.fetch(userId, entity,
+            cursor: await _cursors.read(key));
+
+        for (final record in changes.records) {
+          try {
+            await _merge(userId, entity, record);
+          } catch (e) {
+            debugPrint('Skipped an invalid ${entity.name}: $e');
+          }
+        }
+
+        final cursor = changes.cursor;
+        if (cursor != null) await _cursors.write(key, cursor);
+      }
+      return true;
+    } on AppException catch (e) {
+      debugPrint('Download failed: ${e.message}');
+      return false;
+    }
+  }
+
+  /// Last write wins: the record with the newer updatedAt is kept.
+  Future<void> _merge(
+      String userId, SyncEntity entity, Map<String, dynamic> record) {
+    if (record['userId'] != userId) {
+      throw const FormatException('Record belongs to another user');
+    }
+
+    return _db.transaction(() async {
+      switch (entity) {
+        case SyncEntity.deck:
+          final remote = DeckEntity.fromJson(record);
+          final local = await (_db.select(_db.decks)
+                ..where((t) => t.id.equals(remote.id)))
+              .getSingleOrNull();
+          if (local != null && !remote.updatedAt.isAfter(local.updatedAt)) {
+            return;
+          }
+          await _db.into(_db.decks).insertOnConflictUpdate(remote);
+          await _dropQueued(remote.id);
+        case SyncEntity.card:
+          final remote = CardEntity.fromJson(record);
+          final local = await (_db.select(_db.cards)
+                ..where((t) => t.id.equals(remote.id)))
+              .getSingleOrNull();
+          if (local != null && !remote.updatedAt.isAfter(local.updatedAt)) {
+            return;
+          }
+          await _db.into(_db.cards).insertOnConflictUpdate(remote);
+          await _dropQueued(remote.id);
+        case SyncEntity.review:
+          // Reviews never change after they are written.
+          await _db
+              .into(_db.reviewLogs)
+              .insertOnConflictUpdate(ReviewEntity.fromJson(record));
+      }
+    });
+  }
+
+  /// Queued changes older than the downloaded record must not be uploaded.
+  Future<void> _dropQueued(String entityId) => (_db.delete(_db.outboxEntries)
+        ..where((t) => t.entityId.equals(entityId)))
+      .go();
+
+  Future<void> _push(String userId) async {
     // Records with a failed change; later changes to them must wait.
     final blocked = <String>{};
 

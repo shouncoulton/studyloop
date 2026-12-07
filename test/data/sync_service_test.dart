@@ -6,20 +6,42 @@ import 'package:studyloop/data/local/app_database.dart';
 import 'package:studyloop/data/providers.dart';
 import 'package:studyloop/data/remote/remote_data_source.dart';
 import 'package:studyloop/data/repositories/deck_repository.dart';
+import 'package:studyloop/data/sync/cursor_store.dart';
 import 'package:studyloop/data/sync/outbox.dart';
 import 'package:studyloop/data/sync/sync_providers.dart';
 import 'package:studyloop/data/sync/sync_service.dart';
 
 class FakeRemote implements RemoteDataSource {
   final saved = <String>[];
-  AppException? error;
+  AppException? error; // fails every request
+  AppException? uploadError; // fails uploads only
 
   @override
   Future<void> save(String userId, SyncEntity entity, String id,
       Map<String, dynamic> data) async {
-    if (error != null) throw error!;
+    final failure = error ?? uploadError;
+    if (failure != null) throw failure;
     saved.add('$userId ${data['name']}');
   }
+
+  final decks = <Map<String, dynamic>>[];
+
+  @override
+  Future<RemoteChanges> fetch(String userId, SyncEntity entity,
+      {int? cursor}) async {
+    if (error != null) throw error!;
+    return RemoteChanges(entity == SyncEntity.deck ? decks : const []);
+  }
+}
+
+class FakeCursors implements CursorStore {
+  final values = <String, int>{};
+
+  @override
+  Future<int?> read(String key) async => values[key];
+
+  @override
+  Future<void> write(String key, int value) async => values[key] = value;
 }
 
 void main() {
@@ -32,7 +54,7 @@ void main() {
     db = AppDatabase(NativeDatabase.memory());
     decks = DeckRepository(db);
     remote = FakeRemote();
-    sync = SyncService(db, remote);
+    sync = SyncService(db, remote, FakeCursors());
   });
   tearDown(() => db.close());
 
@@ -43,10 +65,62 @@ void main() {
     await add('A');
     await add('B');
 
-    await sync.push('u1');
+    await sync.sync('u1');
 
     expect(remote.saved, ['u1 A', 'u1 B']);
     expect(await db.pendingEntries(), isEmpty);
+  });
+
+  Map<String, dynamic> remoteDeck(String id, String name, DateTime updated) => {
+        'id': id,
+        'userId': 'u1',
+        'name': name,
+        'description': '',
+        'colorValue': 1,
+        'createdAt': updated.millisecondsSinceEpoch,
+        'updatedAt': updated.millisecondsSinceEpoch,
+        'isDeleted': false,
+      };
+
+  test('downloads a deck that is only on the server', () async {
+    remote.decks.add(remoteDeck('d1', 'From server', DateTime(2026)));
+
+    await sync.sync('u1');
+
+    expect((await decks.watchDecks('u1').first).single.name, 'From server');
+    expect(await db.pendingEntries(), isEmpty);
+  });
+
+  test('a newer server copy beats an older queued edit', () async {
+    await add('Mine');
+    final id = (await decks.watchDecks('u1').first).single.id;
+    remote.decks.add(remoteDeck(id, 'Newer', DateTime(2100)));
+
+    await sync.sync('u1');
+
+    expect((await decks.watchDecks('u1').first).single.name, 'Newer');
+    expect(remote.saved, isEmpty);
+  });
+
+  test('a newer local edit beats an older server copy', () async {
+    await add('Mine');
+    final id = (await decks.watchDecks('u1').first).single.id;
+    remote.decks.add(remoteDeck(id, 'Old', DateTime(2000)));
+
+    await sync.sync('u1');
+
+    expect((await decks.watchDecks('u1').first).single.name, 'Mine');
+    expect(remote.saved, ['u1 Mine']);
+  });
+
+  test('an invalid server record is skipped', () async {
+    remote.decks
+      ..add({'id': 'bad', 'userId': 'u1'})
+      ..add(remoteDeck('d1', 'Good', DateTime(2026)));
+
+    await sync.sync('u1');
+
+    expect((await decks.watchDecks('u1').first).single.name, 'Good');
   });
 
   test('a network failure keeps changes queued for a later try', () async {
@@ -54,20 +128,31 @@ void main() {
     await add('B');
     remote.error = const AppException('offline', type: ErrorType.network);
 
-    await sync.push('u1');
+    await sync.sync('u1');
+
+    expect(await db.pendingEntries(), hasLength(2));
+
+    remote.error = null;
+    await sync.sync('u1');
+    expect(await db.pendingEntries(), isEmpty);
+  });
+
+  test('a failed upload is counted and stays queued', () async {
+    await add('A');
+    await add('B');
+    remote.uploadError =
+        const AppException('offline', type: ErrorType.network);
+
+    await sync.sync('u1');
 
     final pending = await db.pendingEntries();
     expect(pending.map((e) => e.retryCount), [1, 0]);
-
-    remote.error = null;
-    await sync.push('u1');
-    expect(await db.pendingEntries(), isEmpty);
   });
 
   test('another user\'s changes are not uploaded', () async {
     await add('Theirs', userId: 'u2');
 
-    await sync.push('u1');
+    await sync.sync('u1');
 
     expect(remote.saved, isEmpty);
     expect(await db.pendingEntries(), hasLength(1));
@@ -78,6 +163,7 @@ void main() {
       databaseProvider.overrideWithValue(db),
       currentUserIdProvider.overrideWithValue('u1'),
       remoteDataSourceProvider.overrideWithValue(remote),
+      cursorStoreProvider.overrideWithValue(FakeCursors()),
     ]);
     addTearDown(container.dispose);
     container.listen(autoSyncProvider, (_, _) {});
