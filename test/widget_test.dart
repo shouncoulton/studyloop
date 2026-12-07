@@ -1,21 +1,20 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:studyloop/app/app.dart';
-import 'package:studyloop/features/stats/stats_providers.dart';
+import 'package:studyloop/data/providers.dart';
 
 void main() {
-  testWidgets('app shows bottom navigation', (tester) async {
+  testWidgets('signed-out users are sent to the login screen', (tester) async {
     await tester.pumpWidget(ProviderScope(
       overrides: [
-        cardSnapshotsProvider.overrideWith((ref) => Stream.value(const [])),
-        reviewsProvider.overrideWith((ref) => Stream.value(const [])),
+        authStateProvider.overrideWith((ref) => Stream<User?>.value(null)),
       ],
       child: const StudyLoopApp(),
     ));
     await tester.pumpAndSettle();
 
-    expect(find.text('Dashboard'), findsWidgets);
-    expect(find.text('Decks'), findsOneWidget);
-    expect(find.text('Stats'), findsOneWidget);
+    expect(find.text('Log in'), findsOneWidget);
+    expect(find.text('Create account'), findsOneWidget);
   });
 }

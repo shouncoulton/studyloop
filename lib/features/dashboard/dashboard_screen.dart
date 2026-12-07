@@ -7,6 +7,7 @@ import '../../shared/widgets/progress_ring.dart';
 import '../../shared/widgets/stat_tile.dart';
 import '../../shared/widgets/streak_heatmap.dart';
 import '../stats/stats_providers.dart';
+import '../../data/providers.dart';
 
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
@@ -17,7 +18,16 @@ class DashboardScreen extends ConsumerWidget {
     final reviews = ref.watch(reviewsProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Dashboard')),
+      appBar: AppBar(
+        title: const Text('Dashboard'),
+        actions: [
+          IconButton(
+            tooltip: 'Log out',
+            icon: const Icon(Icons.logout),
+            onPressed: () => _confirmLogout(context, ref),
+          ),
+        ],
+      ),
       body: cards.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('Could not load dashboard: $e')),
@@ -132,5 +142,26 @@ class _DashboardContent extends StatelessWidget {
         ),
       ],
     );
+  }
+}
+
+Future<void> _confirmLogout(BuildContext context, WidgetRef ref) async {
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Log out?'),
+      content: const Text('Your data stays safe on this device and in the cloud.'),
+      actions: [
+        TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel')),
+        FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Log out')),
+      ],
+    ),
+  );
+  if (confirmed == true) {
+    await ref.read(authRepositoryProvider).signOut();
   }
 }
