@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 import '../../domain/flashcard.dart';
 import '../../domain/sm2_scheduler.dart';
 import '../local/app_database.dart';
+import '../sync/outbox.dart';
 
 class ReviewRepository {
   ReviewRepository(this._db);
@@ -60,6 +61,8 @@ class ReviewRepository {
     );
 
     return _db.transaction(() async {
+      final cardQuery = _db.select(_db.cards)
+        ..where((t) => t.id.equals(card.id));
       await (_db.update(_db.cards)..where((t) => t.id.equals(card.id))).write(
         CardsCompanion(
           easeFactor: Value(result.easeFactor),
@@ -69,14 +72,20 @@ class ReviewRepository {
           updatedAt: Value(time),
         ),
       );
-      await _db.into(_db.reviewLogs).insert(ReviewLogsCompanion.insert(
-            id: _uuid.v4(),
-            cardId: card.id,
-            userId: userId,
-            rating: rating.quality,
-            reviewedAt: time,
-            intervalAfter: result.intervalDays,
-          ));
+      final log = await _db.into(_db.reviewLogs).insertReturning(
+            ReviewLogsCompanion.insert(
+              id: _uuid.v4(),
+              cardId: card.id,
+              userId: userId,
+              rating: rating.quality,
+              reviewedAt: time,
+              intervalAfter: result.intervalDays,
+            ),
+          );
+
+      await _db.enqueue(SyncEntity.card, SyncOperation.update, card.id,
+          await cardQuery.getSingle());
+      await _db.enqueue(SyncEntity.review, SyncOperation.create, log.id, log);
     });
   }
 }

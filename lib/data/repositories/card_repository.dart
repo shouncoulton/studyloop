@@ -3,6 +3,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../domain/flashcard.dart';
 import '../local/app_database.dart';
+import '../sync/outbox.dart';
 
 class CardRepository {
   CardRepository(this._db);
@@ -32,25 +33,29 @@ class CardRepository {
     return row == null ? null : _toCard(row);
   }
 
-  Future<void> createCard({
+    Future<void> createCard({
     required String userId,
     required String deckId,
     required String front,
     required String back,
     String tags = '',
-  }) async {
+  }) {
     final now = DateTime.now();
-    await _db.into(_db.cards).insert(CardsCompanion.insert(
-          id: _uuid.v4(),
-          deckId: deckId,
-          userId: userId,
-          front: front.trim(),
-          back: back.trim(),
-          tags: Value(normalizeTags(tags)),
-          dueDate: now, // a new card is due immediately
-          createdAt: now,
-          updatedAt: now,
-        ));
+    final id = _uuid.v4();
+    return _db.transaction(() async {
+      await _db.into(_db.cards).insert(CardsCompanion.insert(
+            id: id,
+            deckId: deckId,
+            userId: userId,
+            front: front.trim(),
+            back: back.trim(),
+            tags: Value(normalizeTags(tags)),
+            dueDate: now, // a new card is due immediately
+            createdAt: now,
+            updatedAt: now,
+          ));
+      await _queue(id, SyncOperation.create);
+    });
   }
 
   Future<void> updateCard({
@@ -59,23 +64,36 @@ class CardRepository {
     required String back,
     required String tags,
   }) {
-    return (_db.update(_db.cards)..where((t) => t.id.equals(id))).write(
-      CardsCompanion(
-        front: Value(front.trim()),
-        back: Value(back.trim()),
-        tags: Value(normalizeTags(tags)),
-        updatedAt: Value(DateTime.now()),
-      ),
-    );
+    return _db.transaction(() async {
+      await (_db.update(_db.cards)..where((t) => t.id.equals(id))).write(
+        CardsCompanion(
+          front: Value(front.trim()),
+          back: Value(back.trim()),
+          tags: Value(normalizeTags(tags)),
+          updatedAt: Value(DateTime.now()),
+        ),
+      );
+      await _queue(id, SyncOperation.update);
+    });
   }
 
   Future<void> deleteCard(String id) {
-    return (_db.update(_db.cards)..where((t) => t.id.equals(id))).write(
-      CardsCompanion(
-        isDeleted: const Value(true),
-        updatedAt: Value(DateTime.now()),
-      ),
-    );
+    return _db.transaction(() async {
+      await (_db.update(_db.cards)..where((t) => t.id.equals(id))).write(
+        CardsCompanion(
+          isDeleted: const Value(true),
+          updatedAt: Value(DateTime.now()),
+        ),
+      );
+      await _queue(id, SyncOperation.delete);
+    });
+  }
+
+  Future<void> _queue(String id, SyncOperation operation) async {
+    final row = await (_db.select(_db.cards)..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+    if (row == null) return;
+    await _db.enqueue(SyncEntity.card, operation, id, row);
   }
 
   Flashcard _toCard(CardEntity e) => Flashcard(
