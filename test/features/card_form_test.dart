@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:studyloop/core/app_exception.dart';
 import 'package:studyloop/features/cards/card_form.dart';
 
 void main() {
@@ -39,5 +40,27 @@ void main() {
     expect(front, 'Mitochondria');
     expect(back, 'Powerhouse of the cell');
     expect(tags, 'biology');
+  });
+
+  testWidgets('a failed lookup shows a message and typing still works',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: CardForm(
+          onSave: (f, b, t) async {},
+          onLookUp: (word) async =>
+              throw const AppException('No definition found for that word.'),
+        ),
+      ),
+    ));
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(0), 'qwzx');
+
+    await tester.tap(find.text('Look up'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('No definition found for that word.'), findsOneWidget);
+    await tester.enterText(fields.at(1), 'My own answer');
+    expect(find.text('My own answer'), findsOneWidget);
   });
 }

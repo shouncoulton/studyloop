@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import 'local/app_database.dart';
+import 'remote/dictionary_client.dart';
 import 'repositories/deck_repository.dart';
 import 'repositories/card_repository.dart';
 import 'repositories/review_repository.dart';
@@ -44,3 +45,6 @@ final reviewRepositoryProvider = Provider<ReviewRepository>(
 final statsRepositoryProvider = Provider<StatsRepository>(
   (ref) => StatsRepository(ref.watch(databaseProvider)),
 );
+
+final dictionaryClientProvider =
+    Provider<DictionaryClient>((ref) => DictionaryClient());

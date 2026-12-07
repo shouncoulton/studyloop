@@ -14,11 +14,13 @@ class CardFormScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final repo = ref.read(cardRepositoryProvider);
+    final dictionary = ref.read(dictionaryClientProvider);
 
     if (cardId == null) {
       return Scaffold(
         appBar: AppBar(title: const Text('New card')),
         body: CardForm(
+          onLookUp: dictionary.lookUp,
           onSave: (front, back, tags) async {
             await repo.createCard(
               userId: ref.read(currentUserIdProvider),
@@ -43,6 +45,7 @@ class CardFormScreen extends ConsumerWidget {
           if (c == null) return const Center(child: Text('Card not found'));
           return CardForm(
             isEditing: true,
+            onLookUp: dictionary.lookUp,
             initialFront: c.front,
             initialBack: c.back,
             initialTags: c.tags.replaceAll(',', ', '),

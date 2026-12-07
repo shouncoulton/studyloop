@@ -8,6 +8,7 @@ class CardForm extends StatefulWidget {
     this.initialTags = '',
     this.isEditing = false,
     required this.onSave,
+    this.onLookUp,
   });
 
   final String initialFront;
@@ -15,6 +16,9 @@ class CardForm extends StatefulWidget {
   final String initialTags;
   final bool isEditing;
   final Future<void> Function(String front, String back, String tags) onSave;
+
+  /// Returns a definition for a word. No button is shown when this is null.
+  final Future<String> Function(String word)? onLookUp;
 
   @override
   State<CardForm> createState() => _CardFormState();
@@ -26,6 +30,7 @@ class _CardFormState extends State<CardForm> {
   late final _back = TextEditingController(text: widget.initialBack);
   late final _tags = TextEditingController(text: widget.initialTags);
   bool _saving = false;
+  bool _lookingUp = false;
 
   @override
   void dispose() {
@@ -49,6 +54,47 @@ class _CardFormState extends State<CardForm> {
     }
   }
 
+  Future<void> _lookUp() async {
+    final word = _front.text.trim();
+    if (word.isEmpty) {
+      _showMessage('Type a word on the front first.');
+      return;
+    }
+
+    setState(() => _lookingUp = true);
+    try {
+      final definition = await widget.onLookUp!(word);
+      if (!mounted) return;
+
+      final use = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(word),
+          content: SingleChildScrollView(child: Text(definition)),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Cancel')),
+            FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Use as answer')),
+          ],
+        ),
+      );
+      if (use == true && mounted) {
+        // The back field holds at most 500 characters.
+        _back.text = definition.characters.take(500).toString();
+      }
+    } catch (e) {
+      if (mounted) _showMessage('$e');
+    } finally {
+      if (mounted) setState(() => _lookingUp = false);
+    }
+  }
+
+  void _showMessage(String message) => ScaffoldMessenger.of(context)
+      .showSnackBar(SnackBar(content: Text(message)));
+
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
@@ -69,6 +115,19 @@ class _CardFormState extends State<CardForm> {
                   ? 'Please enter the front of the card'
                   : null,
             ),
+            if (widget.onLookUp != null)
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: _lookingUp ? null : _lookUp,
+                  icon: _lookingUp
+                      ? const SizedBox.square(
+                          dimension: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.menu_book),
+                  label: const Text('Look up'),
+                ),
+              ),
             const SizedBox(height: 8),
             TextFormField(
               controller: _back,
