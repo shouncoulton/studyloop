@@ -1,0 +1,30 @@
+[
+  {
+    "id": "01_account",
+    "text": "Hello, and welcome to StudyLoop. It is a flashcard app that uses spaced repetition to help students remember what they learn. It is built with Flutter and Firebase. I will start by creating a new account. The app checks the email and the password, and then takes me to the dashboard."
+  },
+  {
+    "id": "02_cards",
+    "text": "Next, I create a deck called Vocabulary, and I add a card. I type the word apple and tap Look up. The app asks a free dictionary service for the meaning, and I can use it as the answer. Then I add two more cards by typing both sides myself."
+  },
+  {
+    "id": "03_study",
+    "text": "Now I study. The dashboard shows how many cards are due today. For each card, I think of the answer, flip the card, and rate how well I remembered it: Again, Hard, Good or Easy. Each button shows when the card will come back. At the end, a summary shows how the session went."
+  },
+  {
+    "id": "04_stats",
+    "text": "The dashboard and the statistics screen show my progress: the day streak, an activity heatmap, the reviews per day, the accuracy over time, and how many cards are mature."
+  },
+  {
+    "id": "05_offline",
+    "text": "The app also works without internet. I turn on airplane mode, and a banner tells me I am offline. I can still add a card, and it is saved on the device. The cloud icon on the dashboard shows that one change is waiting to be synced."
+  },
+  {
+    "id": "06_online",
+    "text": "When the connection comes back, the app uploads the waiting change by itself. The banner disappears, and the cloud icon shows that everything is synced. Every change is saved on the device first and added to a queue, so nothing is lost."
+  },
+  {
+    "id": "07_delete",
+    "text": "Finally, I delete the deck. The app asks me to confirm, and the deletion is synced too, so my other devices will see it. Thank you for watching."
+  }
+]
