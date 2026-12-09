@@ -194,7 +194,7 @@ def scene_account():
     wait_for('Log in', timeout=60)
     pause(4)
     tap('Create account')
-    wait_for('Confirm password', timeout=15)
+    wait_for('I already have an account', timeout=15)  # the text fields have no label of their own
     pause(1.5)
     type_into(0, f'demo.{int(time.time())}@example.com')
     type_into(1, PASSWORD)
