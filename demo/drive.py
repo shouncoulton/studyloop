@@ -153,6 +153,17 @@ def swipe_up():
     pause(1.5)
 
 
+def sync_icon():
+    """The cloud icon sits just left of the Log out button. Its name is only the badge number."""
+    nodes = screen()
+    logout = matches(nodes, 'Log out')
+    if not logout:
+        return None, False
+    out = logout[0]
+    badge = any(n.label.isdigit() and abs(n.top - out.top) < 30 for n in nodes)
+    return (out.left - 63, out.centre[1]), badge  # where to tap, and whether changes are waiting
+
+
 def go_offline():
     log('network off')
     for command in ('cmd connectivity airplane-mode enable', 'svc wifi disable', 'svc data disable'):
@@ -266,7 +277,11 @@ def scene_offline():
     pause(1.5)
     tab('Dashboard')
     pause(2)
-    tap('Changes waiting', timeout=20)  # the cloud icon
+    point, waiting = sync_icon()
+    if point is None or not waiting:
+        raise RuntimeError('the cloud icon should show a waiting change')
+    log('tap the cloud icon (changes waiting)')
+    tap_at(*point)
     pause(4)
 
 
@@ -274,9 +289,17 @@ def scene_online():
     go_online()
     wait_gone('You are offline', timeout=90)
     pause(2)
-    wait_for('All changes synced', timeout=120)
+    deadline = time.time() + 120
+    while True:  # the badge number goes away once everything is uploaded
+        point, waiting = sync_icon()
+        if point is not None and not waiting:
+            break
+        if time.time() > deadline:
+            raise RuntimeError('the waiting change was not synced within 120s')
+        pause(2)
     pause(3)
-    tap('All changes synced')
+    log('tap the cloud icon (all synced)')
+    tap_at(*point)
     pause(4)
 
 
